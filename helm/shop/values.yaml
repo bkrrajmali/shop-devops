@@ -1,14 +1,11 @@
 # GitHub Actions fills in the registry and tag after each successful build.
 image:
-  registry: ""
-  tag: ""
-
+  registry: "175157388210.dkr.ecr.us-east-1.amazonaws.com"
+  tag: "31a6f15385014bed47897c7cbe91806f8d483be7"
 # The Break it page. Keep this off while the shop has a public address.
 allowFaults: false
-
 # Who can open the shop, e.g. ["203.0.113.10/32"] for only you.
 allowedCidrs: ["0.0.0.0/0"]
-
 services:
   frontend:
     port: 8080
