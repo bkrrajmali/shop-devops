@@ -1,0 +1,61 @@
+name: shop
+
+x-service: &service
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/ready', timeout=3)"]
+    interval: 5s
+    timeout: 4s
+    retries: 12
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_DB: shop
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop -d shop"]
+      interval: 3s
+      retries: 20
+
+  products:
+    <<: *service
+    build: ../services/products
+    environment:
+      DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD:-local-only}@db:5432/shop
+    depends_on:
+      db: { condition: service_healthy }
+
+  payments:
+    <<: *service
+    build: ../services/payments
+    environment:
+      ALLOW_FAULTS: "true"
+
+  orders:
+    <<: *service
+    build: ../services/orders
+    environment:
+      DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD:-local-only}@db:5432/shop
+      PRODUCTS_URL: http://products:8000
+      PAYMENTS_URL: http://payments:8000
+    depends_on:
+      db: { condition: service_healthy }
+      products: { condition: service_healthy }
+      payments: { condition: service_healthy }
+
+  frontend:
+    build: ../services/frontend
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    depends_on:
+      orders: { condition: service_healthy }
+
+volumes:
+  db:

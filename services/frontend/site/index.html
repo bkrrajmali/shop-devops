@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Second Flush, loose leaf tea</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='9' width='20' height='20' rx='2' fill='%23d9bd2b'/><rect x='5' y='3' width='22' height='7' rx='2' fill='%23123a2c'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="#shop">Second Flush</a>
+  <nav aria-label="Main">
+    <a href="#shop">Shop</a>
+    <a href="#orders">Orders</a>
+    <a href="#break">Break it</a>
+  </nav>
+  <button class="open-basket" id="open-basket">Basket <b id="count">0</b></button>
+</header>
+
+<main>
+  <section id="shop">
+    <div class="intro">
+      <h1>Pick a tin by the colour it pours.</h1>
+      <p>Eight loose leaf teas, 100 g each.</p>
+    </div>
+    <div id="shelf" class="shelf" aria-live="polite"></div>
+  </section>
+
+  <section id="orders" hidden>
+    <h2>Orders</h2>
+    <div id="order-list"></div>
+  </section>
+
+  <section id="break" hidden>
+    <h2>Break it</h2>
+    <p class="lead">Make payments go wrong, place an order, then find the cause in the logs.</p>
+    <fieldset id="modes">
+      <legend>Payments are</legend>
+      <label><input type="radio" name="mode" value="normal"><span><b>Normal</b>Orders go through at once</span></label>
+      <label><input type="radio" name="mode" value="slow"><span><b>Slow</b>Each payment takes 3 seconds</span></label>
+      <label><input type="radio" name="mode" value="failing"><span><b>Failing</b>Every payment is refused</span></label>
+    </fieldset>
+    <p id="mode-note" role="status"></p>
+    <h3>Services</h3>
+    <ul id="services"></ul>
+  </section>
+</main>
+
+<dialog id="basket" aria-labelledby="basket-title">
+  <div class="basket-head"><h2 id="basket-title">Basket</h2><button id="close-basket">Close</button></div>
+  <div id="lines"></div>
+  <div class="pay">
+    <p id="message" role="status"></p>
+    <p class="total"><span>Total</span><b id="total"></b></p>
+    <button id="checkout" class="primary">Place order</button>
+    <p class="small">This is a demo. No real payment is taken.</p>
+  </div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
