@@ -26,8 +26,10 @@ spec:
           image: "{{ required "Run the GitHub Actions workflow first: it sets image.registry" $.Values.image.registry }}/shop/{{ $name }}:{{ required "Run the GitHub Actions workflow first: it sets image.tag" $.Values.image.tag }}"
           ports:
             - containerPort: {{ $svc.port }}
-          {{- if or $svc.database (eq $name "payments") }}
+          {{- if ne $name "frontend" }}
           env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://alloy.monitoring:4318
             {{- if $svc.database }}
             - name: DATABASE_URL
               valueFrom:
