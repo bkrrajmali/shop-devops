@@ -1,0 +1,84 @@
+// ----- 1. Metrics: read them from the three services, send to Prometheus -----
+prometheus.scrape "shop" {
+  targets = [
+    {"__address__" = "products.shop:8000", "job" = "products"},
+    {"__address__" = "orders.shop:8000", "job" = "orders"},
+    {"__address__" = "payments.shop:8000", "job" = "payments"},
+  ]
+  scrape_interval = "10s"
+  scrape_timeout  = "5s"
+  forward_to      = [prometheus.remote_write.central.receiver]
+}
+
+prometheus.remote_write "central" {
+  external_labels = {cluster = "shop"}
+  endpoint {
+    url = "http://10.2.1.48:9090/api/v1/write"
+  }
+}
+
+// ----- 2. Logs: read them from the pods, send to Loki -----
+discovery.kubernetes "shop" {
+  role = "pod"
+  namespaces {
+    names = ["shop"]
+  }
+}
+
+discovery.relabel "shop" {
+  targets = discovery.kubernetes.shop.targets
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label  = "service"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+}
+
+loki.source.kubernetes "shop" {
+  targets    = discovery.relabel.shop.output
+  forward_to = [loki.process.shop.receiver]
+}
+
+loki.process "shop" {
+  stage.match {
+    selector = "{service=~\"products|orders|payments\"}"
+    stage.json {
+      expressions = {level = "level"}
+    }
+    stage.labels {
+      values = {level = ""}
+    }
+  }
+  stage.static_labels {
+    values = {project = "shop", cluster = "shop"}
+  }
+  forward_to = [loki.write.central.receiver]
+}
+
+loki.write "central" {
+  endpoint {
+    url = "http://10.2.1.48:3100/loki/api/v1/push"
+  }
+}
+
+// ----- 3. Traces: the services send them here, pass them on to Tempo -----
+otelcol.receiver.otlp "shop" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    traces = [otelcol.exporter.otlphttp.central.input]
+  }
+}
+
+otelcol.exporter.otlphttp "central" {
+  client {
+    endpoint = "http://10.2.1.48:4318"
+    tls {
+      insecure = true
+    }
+  }
+}
