@@ -20,6 +20,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         service: [products, orders, payments]
     steps:
@@ -39,6 +40,7 @@ jobs:
       contents: read
       id-token: write # log in to AWS without stored keys
     strategy:
+      fail-fast: false
       matrix:
         service: [frontend, products, orders, payments]
     outputs:
