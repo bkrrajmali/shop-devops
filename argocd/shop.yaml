@@ -1,0 +1,18 @@
+# Argo CD keeps the cluster matching helm/shop on the main branch.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shop
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io] # deleting this also deletes the shop
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/bkrrajmali/shop-devops.git
+    targetRevision: main
+    path: helm/shop
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

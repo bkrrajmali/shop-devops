@@ -1,0 +1,5 @@
+# Alerts show in Grafana and go nowhere else. Run ./connect-slack.sh to change that.
+route:
+  receiver: none
+receivers:
+  - name: none

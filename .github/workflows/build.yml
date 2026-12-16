@@ -1,0 +1,90 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/**", ".github/workflows/build.yml"]
+  pull_request:
+    paths: ["services/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Every action is pinned to an exact commit, so a changed tag can't slip in new code.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [products, orders, payments]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -r services/${{ matrix.service }}/requirements.txt -r services/requirements-dev.txt
+      - run: python -m pytest -q
+        working-directory: services/${{ matrix.service }}
+
+  build:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # log in to AWS without stored keys
+    strategy:
+      matrix:
+        service: [frontend, products, orders, payments]
+    outputs:
+      registry: ${{ steps.ecr.outputs.registry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Build
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/shop/${{ matrix.service }}:${{ github.sha }}
+        run: |
+          docker build --pull -t "$IMAGE" services/${{ matrix.service }}
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Scan for critical problems that have a fix
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - run: docker push "$IMAGE"
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # save the new image tag, which Argo CD then deploys
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Point the Helm chart at the new images
+        env:
+          REGISTRY: ${{ needs.build.outputs.registry }}
+          TAG: ${{ github.sha }}
+        run: |
+          yq -i '.image.registry = strenv(REGISTRY) | .image.tag = strenv(TAG)' helm/shop/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/shop/values.yaml
+          git diff --cached --quiet && exit 0
+          git commit -m "Release ${TAG::7}"
+          git pull --rebase origin main
+          git push origin HEAD:main

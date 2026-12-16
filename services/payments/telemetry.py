@@ -1,11 +1,13 @@
-"""Logs and metrics. The same file is used by every service."""
+"""Logs, metrics and traces. The same file is used by every service."""
 import json
 import logging
+import os
 import sys
 import time
 
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
+from opentelemetry import trace
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 REQUESTS = Counter("http_requests_total", "HTTP requests", ["service", "method", "path", "status"])
@@ -26,9 +28,39 @@ class JsonFormatter(logging.Formatter):
             "message": record.getMessage(),
             **getattr(record, "fields", {}),
         }
+        span = trace.get_current_span().get_span_context()
+        if span.is_valid:
+            line["trace_id"] = f"{span.trace_id:032x}"
         if record.exc_info:
             line["error"] = self.formatException(record.exc_info)
         return json.dumps(line)
+
+
+def setup_tracing(app: FastAPI, service: str) -> None:
+    """Send a trace of every request to Alloy. Does nothing when no address is set, as in tests."""
+    if not os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+
+    provider = TracerProvider(resource=Resource.create({"service.name": service}))
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(), schedule_delay_millis=1000))
+    trace.set_tracer_provider(provider)
+    FastAPIInstrumentor.instrument_app(app, excluded_urls="health,ready,metrics", exclude_spans=["receive", "send"])
+    # Calls to other services and to the database, where a service has them.
+    try:
+        from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+        HTTPXClientInstrumentor().instrument()
+    except ImportError:
+        pass
+    try:
+        from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
+        PsycopgInstrumentor().instrument()
+    except ImportError:
+        pass
 
 
 def setup(app: FastAPI, service: str) -> logging.Logger:
@@ -38,6 +70,7 @@ def setup(app: FastAPI, service: str) -> logging.Logger:
     log.handlers = [handler]
     log.setLevel(logging.INFO)
     log.propagate = False
+    setup_tracing(app, service)
 
     @app.middleware("http")
     async def record(request: Request, call_next):

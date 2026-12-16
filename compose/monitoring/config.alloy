@@ -1,0 +1,99 @@
+// Collects everything from the shop and passes it on.
+
+// ---------- metrics -> Prometheus ----------
+prometheus.scrape "shop" {
+	targets = [
+		{"__address__" = "products:8000", "job" = "products"},
+		{"__address__" = "orders:8000", "job" = "orders"},
+		{"__address__" = "payments:8000", "job" = "payments"},
+	]
+	scrape_interval = "10s"
+	scrape_timeout  = "5s"
+	forward_to      = [prometheus.remote_write.store.receiver]
+}
+
+prometheus.remote_write "store" {
+	endpoint {
+		url = "http://prometheus:9090/api/v1/write"
+	}
+}
+
+// ---------- container logs -> Loki ----------
+discovery.docker "shop" {
+	host = "unix:///var/run/docker.sock"
+
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.project=shop"]
+	}
+}
+
+discovery.relabel "shop" {
+	targets = discovery.docker.shop.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+}
+
+loki.source.docker "shop" {
+	host       = "unix:///var/run/docker.sock"
+	targets    = discovery.relabel.shop.output
+	forward_to = [loki.process.shop.receiver]
+}
+
+loki.process "shop" {
+	// The three Python services write JSON. Pick out the level so you can filter by it.
+	stage.match {
+		selector = "{service=~\"products|orders|payments\"}"
+
+		stage.json {
+			expressions = {level = "level"}
+		}
+
+		stage.labels {
+			values = {level = ""}
+		}
+	}
+
+	stage.static_labels {
+		values = {project = "shop"}
+	}
+	forward_to = [loki.write.store.receiver]
+}
+
+loki.write "store" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
+
+// ---------- traces -> Tempo ----------
+otelcol.receiver.otlp "shop" {
+	http {
+		endpoint = "0.0.0.0:4318"
+	}
+
+	output {
+		traces = [otelcol.processor.batch.shop.input]
+	}
+}
+
+otelcol.processor.batch "shop" {
+	timeout = "2s"
+
+	output {
+		traces = [otelcol.exporter.otlphttp.tempo.input]
+	}
+}
+
+otelcol.exporter.otlphttp "tempo" {
+	client {
+		endpoint = "http://tempo:4318"
+
+		tls {
+			insecure = true
+		}
+	}
+}

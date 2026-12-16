@@ -7,7 +7,7 @@ A VPC, a small EKS cluster, four ECR repositories and a private PostgreSQL datab
 terraform init
 terraform plan -out=tfplan
 terraform apply tfplan      # AWS charges start here
-terraform destroy           # run this when you finish for the day
+../../cluster-down.sh       # run this when you finish for the day
 ```
 
 Needs Terraform 1.11 or newer and an AWS login. Destroying it deletes the database and its data.

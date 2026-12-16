@@ -1,5 +1,8 @@
 name: shop
 
+include:
+  - monitoring.yaml
+
 x-service: &service
   restart: unless-stopped
   healthcheck:
@@ -27,6 +30,7 @@ services:
     <<: *service
     build: ../services/products
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD:-local-only}@db:5432/shop
     depends_on:
       db: { condition: service_healthy }
@@ -35,12 +39,14 @@ services:
     <<: *service
     build: ../services/payments
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       ALLOW_FAULTS: "true"
 
   orders:
     <<: *service
     build: ../services/orders
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
       DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD:-local-only}@db:5432/shop
       PRODUCTS_URL: http://products:8000
       PAYMENTS_URL: http://payments:8000

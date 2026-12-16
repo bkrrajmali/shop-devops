@@ -7,3 +7,5 @@ __pycache__/
 *.tfstate
 *.tfstate.*
 *.tfvars
+compose/secrets/
+tfplan

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: shop
+description: The Second Flush tea shop
+version: 0.1.0

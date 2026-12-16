@@ -1,0 +1,24 @@
+groups:
+  - name: shop
+    rules:
+      - alert: OrdersFailing
+        expr: increase(shop_orders_total{status="failed"}[2m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: Orders are failing
+          description: At least one order failed in the last 2 minutes. Look at the error logs on the Shop dashboard.
+
+      - alert: OrdersSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service="orders", method="POST", path="/orders"}[2m]))) > 2
+        labels: { severity: warning }
+        annotations:
+          summary: Orders are slow
+          description: Placing an order is taking more than 2 seconds. Open a slow trace on the Shop dashboard.
+
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} is down"
+          description: "The {{ $labels.job }} service has not answered for 30 seconds."

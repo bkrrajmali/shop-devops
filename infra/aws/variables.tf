@@ -46,3 +46,15 @@ variable "admin_principal_arns" {
   type        = list(string)
   default     = []
 }
+
+variable "github_repository" {
+  description = "The only repo whose main branch may push images."
+  type        = string
+  default     = "bkrrajmali/shop-devops"
+}
+
+variable "create_github_oidc_provider" {
+  description = "An AWS account can hold only one GitHub login provider. Leave false if another project already made it."
+  type        = bool
+  default     = false
+}

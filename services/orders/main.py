@@ -33,6 +33,11 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="orders", lifespan=lifespan)
 log = telemetry.setup(app, "orders")
 
+# Start these at zero, so the very first failed or slow order shows up as an increase.
+ORDERS.labels("paid")
+ORDERS.labels("failed")
+telemetry.DURATION.labels("orders", "POST", "/orders")
+
 
 class Item(BaseModel):
     product_id: int
