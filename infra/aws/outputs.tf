@@ -11,6 +11,10 @@ output "db_host" {
   value = module.rds.host
 }
 
+output "db_name" {
+  value = module.rds.db_name
+}
+
 output "db_secret_name" {
   description = "Secrets Manager secret holding the database login."
   value       = module.rds.secret_name

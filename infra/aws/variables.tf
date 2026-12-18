@@ -41,6 +41,18 @@ variable "db_instance_class" {
   default = "db.t4g.micro"
 }
 
+variable "db_public_access" {
+  description = "true puts the database in the public subnets with a public address, so tools like DBeaver can connect from the IPs in db_allowed_cidrs. Switching recreates the database (its data is lost)."
+  type        = bool
+  default     = false
+}
+
+variable "db_allowed_cidrs" {
+  description = "IPs allowed to reach the database when db_public_access is true, e.g. [\"203.0.113.10/32\"]."
+  type        = list(string)
+  default     = []
+}
+
 variable "admin_principal_arns" {
   description = "Extra IAM users or roles that need kubectl. Leave out whoever runs terraform apply: they are already an admin, and adding them again fails."
   type        = list(string)

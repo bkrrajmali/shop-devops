@@ -149,9 +149,11 @@ module "eks_admin_access" {
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
 }
 
-# ---------- PostgreSQL: private, reachable only from the cluster ----------
+# ---------- PostgreSQL: reachable from the cluster ----------
+# Private by default. With db_public_access = true it moves to the public
+# subnets and also accepts the IPs in db_allowed_cidrs (e.g. your desktop).
 module "rds" {
-  source = "git::https://github.com/bkrrajmali/aws-terraform-modules.git//modules/rds?ref=v1.1.0"
+  source = "git::https://github.com/bkrrajmali/aws-terraform-modules.git//modules/rds?ref=2c431bc7593e8e709d3ee498241fb33fa30a86f3"  # rds public-access change; can become ?ref=v1.3.0 once that tag exists
 
   name                      = "${var.name}-db"
   db_name                   = "shop"
@@ -159,8 +161,10 @@ module "rds" {
   engine_version            = "17"
   instance_class            = var.db_instance_class
   vpc_id                    = module.vpc.vpc_id
-  subnet_ids                = module.private_subnets.subnet_ids
+  subnet_ids                = var.db_public_access ? module.public_subnets.subnet_ids : module.private_subnets.subnet_ids
   allowed_security_group_id = module.eks_cluster.cluster_security_group_id
+  publicly_accessible       = var.db_public_access
+  allowed_cidr_blocks       = var.db_public_access ? var.db_allowed_cidrs : []
 
   # Practice only: destroy deletes the data and the password at once.
   skip_final_snapshot  = true
